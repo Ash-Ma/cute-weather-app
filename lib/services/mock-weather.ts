@@ -245,8 +245,27 @@ export const mockCities: City[] = [
 ];
 
 export function getMockWeather(cityName: string): WeatherData | null {
-  const key = cityName.toLowerCase();
-  return mockWeatherData[key] || null;
+  // Try exact lowercase match first
+  let key = cityName.toLowerCase();
+  if (mockWeatherData[key]) {
+    return mockWeatherData[key];
+  }
+  
+  // Try without spaces (for "New York" -> "newyork")
+  key = cityName.toLowerCase().replace(/\s+/g, '');
+  if (mockWeatherData[key]) {
+    return mockWeatherData[key];
+  }
+  
+  // Try partial match (first word only)
+  const firstWord = cityName.toLowerCase().split(/\s+/)[0];
+  if (mockWeatherData[firstWord]) {
+    return mockWeatherData[firstWord];
+  }
+  
+  // Fallback to London if city not found
+  console.log(`Mock data not found for ${cityName}, using London as fallback`);
+  return mockWeatherData['london'] || null;
 }
 
 export function searchMockCities(query: string): City[] {
