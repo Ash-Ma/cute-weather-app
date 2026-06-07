@@ -77,3 +77,27 @@
 - [ ] Check dark mode compatibility
 - [ ] Optimize performance
 - [ ] Fix any bugs found during testing
+
+
+## Phase 3: API Integration & Bug Fixes
+
+### Real Weather API Integration
+- [x] Set up OpenWeatherMap API (or alternative weather API)
+- [x] Create weather service module for API calls
+- [x] Implement current weather data fetching
+- [x] Implement 7-day forecast data fetching
+- [x] Implement hourly forecast data fetching
+- [x] Add proper error handling for API failures
+- [x] Implement API response caching with mock fallback
+- [x] Add loading states during data fetching
+
+### Location Management
+- [ ] Implement geolocation to get user's current location
+- [x] Store selected city in AsyncStorage
+- [ ] Persist recent cities list
+- [x] Auto-update weather when city changes
+
+### Build & Runtime Fixes
+- [x] Fix image generation build error
+- [x] Ensure all screens render without errors
+- [x] Test navigation flows end-to-end

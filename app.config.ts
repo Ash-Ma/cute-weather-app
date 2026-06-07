@@ -36,6 +36,8 @@ const env = {
   scheme: schemeFromBundleId,
   iosBundleId: bundleId,
   androidPackage: bundleId,
+  // Weather API Key - loaded from environment
+  weatherApiKey: process.env.EXPO_PUBLIC_WEATHER_API_KEY || "",
 };
 
 const config: ExpoConfig = {
@@ -83,6 +85,9 @@ const config: ExpoConfig = {
     bundler: "metro",
     output: "static",
     favicon: "./assets/images/favicon.png",
+  },
+  extra: {
+    EXPO_PUBLIC_WEATHER_API_KEY: env.weatherApiKey,
   },
   plugins: [
     "expo-router",

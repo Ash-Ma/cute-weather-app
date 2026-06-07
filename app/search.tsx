@@ -1,54 +1,15 @@
-import { ScrollView, Text, View, TextInput, TouchableOpacity, FlatList, Pressable } from "react-native";
-import { useState } from "react";
+import { ScrollView, Text, View, TextInput, TouchableOpacity, FlatList, Pressable, ActivityIndicator } from "react-native";
+import { useState, useEffect } from "react";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/use-colors";
+import { useWeather } from "@/lib/context/weather-context";
+import { searchCities } from "@/lib/services/weather-service";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
-interface City {
-  id: string;
-  name: string;
-  country: string;
-  temperature?: number;
-}
-
-interface RecentCity extends City {
-  temperature: number;
-}
-
-// Mock cities database
-const allCities: City[] = [
-  { id: "1", name: "New York", country: "USA" },
-  { id: "2", name: "Los Angeles", country: "USA" },
-  { id: "3", name: "Chicago", country: "USA" },
-  { id: "4", name: "Houston", country: "USA" },
-  { id: "5", name: "Phoenix", country: "USA" },
-  { id: "6", name: "London", country: "United Kingdom" },
-  { id: "7", name: "Paris", country: "France" },
-  { id: "8", name: "Tokyo", country: "Japan" },
-  { id: "9", name: "Sydney", country: "Australia" },
-  { id: "10", name: "Dubai", country: "UAE" },
-  { id: "11", name: "Singapore", country: "Singapore" },
-  { id: "12", name: "Bangkok", country: "Thailand" },
-  { id: "13", name: "Mumbai", country: "India" },
-  { id: "14", name: "Delhi", country: "India" },
-  { id: "15", name: "Berlin", country: "Germany" },
-  { id: "16", name: "Madrid", country: "Spain" },
-  { id: "17", name: "Rome", country: "Italy" },
-  { id: "18", name: "Amsterdam", country: "Netherlands" },
-  { id: "19", name: "Toronto", country: "Canada" },
-  { id: "20", name: "Mexico City", country: "Mexico" },
-];
-
-// Mock recent cities
-const mockRecentCities: RecentCity[] = [
-  { id: "1", name: "San Francisco", country: "USA", temperature: 72 },
-  { id: "2", name: "Seattle", country: "USA", temperature: 68 },
-  { id: "3", name: "Portland", country: "USA", temperature: 70 },
-];
-
-function CityCard({ city, temperature, onPress }: { city: City; temperature?: number; onPress: () => void }) {
+function CityCard({ city, onPress }: { city: any; onPress: () => void }) {
   const colors = useColors();
 
   return (
@@ -65,10 +26,10 @@ function CityCard({ city, temperature, onPress }: { city: City; temperature?: nu
           <Text className="text-base font-semibold text-foreground">{city.name}</Text>
           <Text className="text-xs text-muted">{city.country}</Text>
         </View>
-        {temperature !== undefined && (
+        {city.temperature !== undefined && (
           <View className="items-center">
             <MaterialIcons name="wb-sunny" size={20} color="#FFE66D" />
-            <Text className="text-sm font-bold text-foreground">{temperature}°</Text>
+            <Text className="text-sm font-bold text-foreground">{city.temperature}°</Text>
           </View>
         )}
       </View>
@@ -79,33 +40,62 @@ function CityCard({ city, temperature, onPress }: { city: City; temperature?: nu
 export default function SearchScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { setSelectedCity } = useWeather();
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<City[]>([]);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [recentCities, setRecentCities] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  const handleSearch = (text: string) => {
+  // Load recent cities on mount
+  useEffect(() => {
+    const loadRecentCities = async () => {
+      try {
+        const recent = await AsyncStorage.getItem("recentCities");
+        if (recent) {
+          setRecentCities(JSON.parse(recent));
+        }
+      } catch (err) {
+        console.error("Error loading recent cities:", err);
+      }
+    };
+    loadRecentCities();
+  }, []);
+
+  const handleSearch = async (text: string) => {
     setSearchQuery(text);
-    if (text.trim().length > 0) {
+    if (text.trim().length > 1) {
       setIsSearching(true);
-      // Simulate search delay
-      setTimeout(() => {
-        const results = allCities.filter(
-          (city) =>
-            city.name.toLowerCase().includes(text.toLowerCase()) ||
-            city.country.toLowerCase().includes(text.toLowerCase())
-        );
-        setSearchResults(results.slice(0, 10));
+      try {
+        const results = await searchCities(text);
+        setSearchResults(results);
+      } catch (err) {
+        console.error("Error searching cities:", err);
+      } finally {
         setIsSearching(false);
-      }, 300);
+      }
     } else {
       setSearchResults([]);
       setIsSearching(false);
     }
   };
 
-  const handleCitySelect = (city: City) => {
+  const handleCitySelect = async (city: any) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    // In a real app, this would update the selected city and navigate back
+
+    // Add to recent cities
+    const updatedRecent = [
+      { name: city.name, country: city.country, temperature: city.temperature },
+      ...recentCities.filter((c) => c.name !== city.name),
+    ].slice(0, 5);
+
+    try {
+      await AsyncStorage.setItem("recentCities", JSON.stringify(updatedRecent));
+    } catch (err) {
+      console.error("Error saving recent city:", err);
+    }
+
+    // Set selected city and navigate back
+    setSelectedCity(city.name);
     router.back();
   };
 
@@ -161,14 +151,19 @@ export default function SearchScreen() {
               <Text className="text-sm font-semibold text-muted">
                 {isSearching ? "Searching..." : `${searchResults.length} results found`}
               </Text>
-              {searchResults.map((city) => (
-                <CityCard
-                  key={city.id}
-                  city={city}
-                  onPress={() => handleCitySelect(city)}
-                />
-              ))}
-              {!isSearching && searchResults.length === 0 && (
+              {isSearching ? (
+                <View className="items-center py-8">
+                  <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+              ) : searchResults.length > 0 ? (
+                searchResults.map((city, index) => (
+                  <CityCard
+                    key={`${city.name}-${index}`}
+                    city={city}
+                    onPress={() => handleCitySelect(city)}
+                  />
+                ))
+              ) : (
                 <View className="items-center gap-2 py-8">
                   <MaterialIcons name="location-off" size={40} color={colors.muted} />
                   <Text className="text-base text-muted">No cities found</Text>
@@ -181,28 +176,25 @@ export default function SearchScreen() {
           ) : (
             <View className="gap-4">
               {/* Recent Cities */}
-              <View className="gap-3">
-                <Text className="text-lg font-bold text-foreground">Recent Cities</Text>
-                {mockRecentCities.map((city) => (
-                  <CityCard
-                    key={city.id}
-                    city={city}
-                    temperature={city.temperature}
-                    onPress={() => handleCitySelect(city)}
-                  />
-                ))}
-              </View>
+              {recentCities.length > 0 && (
+                <View className="gap-3">
+                  <Text className="text-lg font-bold text-foreground">Recent Cities</Text>
+                  {recentCities.map((city, index) => (
+                    <CityCard
+                      key={`recent-${index}`}
+                      city={city}
+                      onPress={() => handleCitySelect(city)}
+                    />
+                  ))}
+                </View>
+              )}
 
               {/* Popular Cities */}
               <View className="gap-3">
                 <Text className="text-lg font-bold text-foreground">Popular Cities</Text>
-                {allCities.slice(0, 8).map((city) => (
-                  <CityCard
-                    key={city.id}
-                    city={city}
-                    onPress={() => handleCitySelect(city)}
-                  />
-                ))}
+                <Text className="text-xs text-muted">
+                  Start typing to search for any city worldwide
+                </Text>
               </View>
             </View>
           )}
